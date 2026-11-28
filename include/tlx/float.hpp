@@ -101,7 +101,7 @@ namespace tlx {
             #else //#if defined(__CUDA_ARCH__)
                 const auto t1 = static_cast<float>(*this);
                 const auto t2 = static_cast<float>(other);
-                return t1 * t2;
+                return t1 / t2;
             #endif //#if defined(__CUDA_ARCH__) #else
         }
 
