@@ -299,6 +299,23 @@ namespace tlx {
             return data()[index];
         }
 
+        TLX_HD
+        bool operator==(const vec & other) const {
+            if (this->m_size != other.m_size) {
+                return false;
+            }
+            for (std::size_t i = 0; i < this->m_size; ++i) {
+                if (data()[i] != other.data()[i]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        TLX_HD
+        bool operator!=(const vec & other) const {
+            return !(*this == other);
+        }
+
         vec& operator=(const vec&) requires std::is_trivially_copyable_v<T> = default;
         vec& operator=(vec&&) noexcept requires std::is_trivially_copyable_v<T> = default;
 
