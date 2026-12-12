@@ -32,6 +32,7 @@ namespace tlx {
             this->m_value = float_to_bf16_bits(value);
         }
         #ifdef TLX_CUDA
+            TLX_HD
             bfloat16(const __nv_bfloat16 value) {
                 this->m_value = __bfloat16_as_ushort(value);
             }
@@ -168,6 +169,7 @@ namespace tlx {
             this->m_value = float_to_half_bits(value);
         }
         #ifdef TLX_CUDA
+            TLX_HD
             half(const __nv_half value) {
                 this->m_value = __half_as_ushort(value);
             }
