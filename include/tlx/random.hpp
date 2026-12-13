@@ -5,6 +5,7 @@
 #ifndef TLX_RANDOM_HPP
 #define TLX_RANDOM_HPP
 
+#include <tlx/_detail/random.hpp>
 #include <tlx/concepts.hpp>
 
 namespace tlx {
@@ -35,7 +36,7 @@ namespace tlx {
             this->m_counter[2] = static_cast<std::uint32_t>(subsequence);
             this->m_counter[3] = static_cast<std::uint32_t>(subsequence >> 32);
 
-            this->m_buffer = philox4x32_output{};
+            this->m_buffer = uint4x32{};
             this->m_buffer_index = 4; // force generation on first next()
         }
 
@@ -127,12 +128,6 @@ namespace tlx {
         }
 
     private:
-        /**
-         * @brief 4x32-bit output block produced by a single Philox round sequence.
-         */
-        struct philox4x32_output {
-            uint32_t v[4];
-        };
 
         /**
          * @brief Computes the high and low 32 bits of a 32x32-bit product.
@@ -152,7 +147,7 @@ namespace tlx {
          * @brief Runs the 10-round Philox4x32 permutation on the current counter/key.
          */
         [[nodiscard]]
-        TLX_HD philox4x32_output generate_block() const noexcept {
+        TLX_HD uint4x32 generate_block() const noexcept {
             std::uint32_t c0 = this->m_counter[0];
             std::uint32_t c1 = this->m_counter[1];
             std::uint32_t c2 = this->m_counter[2];
@@ -182,7 +177,7 @@ namespace tlx {
                 k1 += PHILOX_W32_1;
             }
 
-            return philox4x32_output{c0, c1, c2, c3};
+            return uint4x32{c0, c1, c2, c3};
         }
 
         /**
@@ -241,8 +236,99 @@ namespace tlx {
 
         std::uint32_t m_counter[4]{};
         std::uint32_t m_key[2]{};
-        philox4x32_output m_buffer{};
+        uint4x32 m_buffer{};
         std::int32_t m_buffer_index;
+    };
+
+    /**
+     * @brief Stateless 64-bit pseudo-random number generator based on WyHash.
+     *
+     * Generates deterministic pseudo-random values using a seed and an
+     * input index. Unlike stateful random number generators, each output
+     * is computed independently without modifying the generator state.
+     *
+     * The same seed and index always produce the same output, making this
+     * generator particularly suitable for parallel computations, GPU
+     * workloads, and deterministic random number generation.
+     *
+     * Each index represents an independent input to the hash function,
+     * allowing random values to be generated in arbitrary order without
+     * synchronization or shared mutable state.
+     */
+    class WyHash64 {
+    public:
+        TLX_HD
+        explicit WyHash64(const std::uint32_t seed) : m_seed(seed) {}
+
+        [[nodiscard]]
+        TLX_HD
+        std::uint64_t operator()(const std::uint64_t index) const noexcept {
+            return wyhash64(this->m_seed, index);
+        }
+
+        /**
+         * @brief Generates a uniformly distributed floating-point value
+         *        in the half-open interval [0, 1).
+         *
+         * First generates a 64-bit pseudo-random value using the specified
+         * index, then converts its most significant bits into a floating-point
+         * value in the range [0, 1).
+         *
+         * The conversion uses different bit widths depending on the size
+         * of the target type:
+         * - Types up to the size of float use 24 random bits.
+         * - Larger types use 53 random bits and double-precision arithmetic.
+         *
+         * @tparam T Floating-point type of the resulting value.
+         * @param index Input index used to generate the random value.
+         *
+         * @return A floating-point value in the interval [0, 1).
+         */
+        template<typename T>
+        [[nodiscard]]
+        TLX_HD T uniform(const std::uint64_t index) const noexcept {
+            const std::uint64_t bits = (*this)(index);
+
+            if constexpr (sizeof(T) <= sizeof(float)) {
+                return static_cast<T>(
+                    static_cast<float>(bits >> 40) *
+                    (1.0f / 16777216.0f)
+                );
+            } else {
+                return static_cast<T>(
+                    static_cast<double>(bits >> 11) *
+                    (1.0 / 9007199254740992.0)
+                );
+            }
+        }
+
+        /**
+         * @brief Generates a uniformly distributed value in the half-open
+         *        interval [lo, hi).
+         *
+         * Generates a normalized pseudo-random value using the specified
+         * index and scales it to the requested interval.
+         *
+         * The result is calculated using linear interpolation:
+         *
+         * @f[
+         *     result = lo + random \times (hi - lo)
+         * @f]
+         *
+         * @tparam T Arithmetic type of the resulting value.
+         * @param index Input index used to generate the random value.
+         * @param lo Inclusive lower bound of the interval.
+         * @param hi Exclusive upper bound of the interval.
+         *
+         * @return A pseudo-random value in the interval [lo, hi).
+         */
+        template<typename T>
+        [[nodiscard]]
+        TLX_HD T uniform(const std::uint64_t index, const T lo, const T hi) const noexcept {
+            return lo + uniform<T>(index) * (hi - lo);
+        }
+    private:
+        std::uint64_t m_seed;
     };
 } //namespace tlx
 
