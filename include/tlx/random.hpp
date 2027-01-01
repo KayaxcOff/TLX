@@ -258,7 +258,7 @@ namespace tlx {
     class WyHash64 {
     public:
         TLX_HD
-        explicit WyHash64(const std::uint32_t seed) : m_seed(seed) {}
+        explicit WyHash64(const std::uint64_t seed) : m_seed(seed) {}
 
         [[nodiscard]]
         TLX_HD
